@@ -1,0 +1,11 @@
+Wed Dec 23 15:46:44 UTC 2026
+V_5(18) > 28: searched 24207668 positions; wrote 22558558 nodes, 183572789 entries, 3185.6s
+-rw-rw-r-- 1 ubuntu ubuntu 7567089926 Dec 23 16:39 r-18-5-28.txt
+0094bcfc5f0cdf9b1d8aaab7bebf0c1705b025e1a1a4ad224ae67e76466e31b1  r-18-5-28.txt
+VALID: V_5(18) > 28   (22558558 nodes; 2439855203 pairs dead by the bound, 183572789 listed)
+
+real	18m22.623s
+user	320m55.251s
+sys	0m3.274s
+FINISHED
+Wed Dec 23 16:58:17 UTC 2026

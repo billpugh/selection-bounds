@@ -1,0 +1,272 @@
+{
+ "_help": [
+  "One entry per refutation file. To regenerate one: build exhaustive-search (cargo build --release, with --features w64 when build_features says so), set the variables in env, and run the program with args followed by the output file; then compare the SHA-256 and run check_refutation.cpp on the file with n, i and budget.",
+  "args ends with a time limit in seconds, set high: the limit stops a run and does not change the file. EXHAUSTIVE_CAP is the largest number of positions the search may hold; it too only stops a run. Memory is what limits these runs: search.peak_memory_gb and check.peak_memory_gb are the most the two programs used, and they are not the size of the file.",
+  "search and check record the runs that the verdict rests on. The verifier has since been rewritten for readability with the same tests; rechecked_with_the_present_verifier says whether the file has been run through the present text, and null means not yet.",
+  "python3 replicate.py refutation N I does all of this for one entry."
+ ],
+ "refutations": [
+  {
+   "claim": "V_3(23) > 29",
+   "n": 23,
+   "i": 3,
+   "budget": 29,
+   "file": "r-23-3-29.txt",
+   "stored": "r-23-3-29.txt.gz",
+   "size": "6.6 MB",
+   "bytes": 6570566,
+   "sha256": "d7d98a7c24ebfd452fc6c9091a24f0f95fbe9dcbd2363cf1e33aaa451399075f",
+   "positions": 6737,
+   "pairs_ruled_out_by_the_bound": 1090118,
+   "pairs_listed": 175621,
+   "build_features": "",
+   "env": {},
+   "args": [
+    "refute",
+    "23",
+    "3",
+    "29",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 2,
+    "peak_memory_gb": null,
+    "machine": "laptop (Apple M-series)"
+   },
+   "check": {
+    "threads": 8,
+    "seconds": 1,
+    "peak_memory_gb": null,
+    "date": "2026-12-23"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-28"
+  },
+  {
+   "claim": "V_4(19) > 27",
+   "n": 19,
+   "i": 4,
+   "budget": 27,
+   "file": "r-19-4-27.txt",
+   "stored": null,
+   "size": "90 MB",
+   "bytes": 89799511,
+   "sha256": "6c18c417c4ba63688c6dc49bb721c555e08c9580af07d9fe4841a021e9d89df8",
+   "positions": 197760,
+   "pairs_ruled_out_by_the_bound": 23437006,
+   "pairs_listed": 2392853,
+   "build_features": "",
+   "env": {},
+   "args": [
+    "refute",
+    "19",
+    "4",
+    "27",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 25,
+    "peak_memory_gb": null,
+    "machine": "laptop (Apple M-series)"
+   },
+   "check": {
+    "threads": 8,
+    "seconds": 16,
+    "peak_memory_gb": null,
+    "date": "2026-12-23"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-28"
+  },
+  {
+   "claim": "V_4(23) > 32",
+   "n": 23,
+   "i": 4,
+   "budget": 32,
+   "file": "r-23-4-32.txt",
+   "stored": null,
+   "size": "1.4 GB",
+   "bytes": 1410530892,
+   "sha256": "396826e0c6122c6300f2280182f783b0ae9ce17abc200c972a325cf8e5aadf32",
+   "positions": 2518574,
+   "pairs_ruled_out_by_the_bound": 440910076,
+   "pairs_listed": 32865025,
+   "build_features": "w64",
+   "env": {
+    "EXHAUSTIVE_CAP": "400000000"
+   },
+   "args": [
+    "refute",
+    "23",
+    "4",
+    "32",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 679,
+    "peak_memory_gb": null,
+    "machine": "AWS m8g.8xlarge"
+   },
+   "check": {
+    "threads": 18,
+    "seconds": 216,
+    "peak_memory_gb": null,
+    "date": "2026-12-23"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-29"
+  },
+  {
+   "claim": "V_5(18) > 28",
+   "n": 18,
+   "i": 5,
+   "budget": 28,
+   "file": "r-18-5-28.txt",
+   "stored": null,
+   "size": "7.6 GB",
+   "bytes": 7567089926,
+   "sha256": "0094bcfc5f0cdf9b1d8aaab7bebf0c1705b025e1a1a4ad224ae67e76466e31b1",
+   "positions": 22558558,
+   "pairs_ruled_out_by_the_bound": 2439855203,
+   "pairs_listed": 183572789,
+   "build_features": "w64",
+   "env": {
+    "EXHAUSTIVE_CAP": "400000000"
+   },
+   "args": [
+    "refute",
+    "18",
+    "5",
+    "28",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 3186,
+    "peak_memory_gb": null,
+    "machine": "AWS m8g.8xlarge"
+   },
+   "check": {
+    "threads": 18,
+    "seconds": 1080,
+    "peak_memory_gb": null,
+    "date": "2026-12-23"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-29"
+  },
+  {
+   "claim": "V_4(28) > 38",
+   "n": 28,
+   "i": 4,
+   "budget": 38,
+   "file": "r-28-4-38.txt",
+   "stored": null,
+   "size": "14.7 GB",
+   "bytes": 14701300986,
+   "sha256": "a2b8b9c5a4282650dec92d0e82982f0e681c34e00c9bcc3bcbe28f905a4dd3de",
+   "positions": 15967530,
+   "pairs_ruled_out_by_the_bound": 4399536924,
+   "pairs_listed": 306517172,
+   "build_features": "w64",
+   "env": {
+    "EXHAUSTIVE_CAP": "400000000"
+   },
+   "args": [
+    "refute",
+    "28",
+    "4",
+    "38",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 8130,
+    "peak_memory_gb": 11.6,
+    "machine": "AWS r8g.8xlarge"
+   },
+   "check": {
+    "threads": 8,
+    "seconds": 10157,
+    "peak_memory_gb": 19.7,
+    "date": "2026-12-27"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-29"
+  },
+  {
+   "claim": "V_5(22) > 33",
+   "n": 22,
+   "i": 5,
+   "budget": 33,
+   "file": "r-22-5-33.txt",
+   "stored": null,
+   "size": "28.3 GB",
+   "bytes": null,
+   "sha256": "11e2e54f6776ee7a67fa6d87c15236aa32987cb57bc51adda21f98f9197209d2",
+   "positions": 56439869,
+   "pairs_ruled_out_by_the_bound": 9736041378,
+   "pairs_listed": 624849735,
+   "build_features": "w64",
+   "env": {
+    "EXHAUSTIVE_CAP": "400000000"
+   },
+   "args": [
+    "refute",
+    "22",
+    "5",
+    "33",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 16717,
+    "peak_memory_gb": 36.8,
+    "machine": "AWS r8g.8xlarge"
+   },
+   "check": {
+    "threads": 16,
+    "seconds": 11784,
+    "peak_memory_gb": 45.2,
+    "date": "2026-12-27"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-29"
+  },
+  {
+   "claim": "V_5(21) > 32",
+   "n": 21,
+   "i": 5,
+   "budget": 32,
+   "file": "r-21-5-32.txt",
+   "stored": null,
+   "size": "67.0 GB",
+   "bytes": null,
+   "sha256": "d15e900fa452ac9a94f65793925421dc303aeb78d595c6ec4551fa4503cbc282",
+   "positions": 157888237,
+   "pairs_ruled_out_by_the_bound": 24187950201,
+   "pairs_listed": 1476231277,
+   "build_features": "w64",
+   "env": {
+    "EXHAUSTIVE_CAP": "500000000"
+   },
+   "args": [
+    "refute",
+    "21",
+    "5",
+    "32",
+    "1000000"
+   ],
+   "search": {
+    "seconds": 35664,
+    "peak_memory_gb": 100.4,
+    "machine": "AWS r8g.8xlarge"
+   },
+   "check": {
+    "threads": 24,
+    "seconds": 13692,
+    "peak_memory_gb": 114.9,
+    "date": "2026-12-28"
+   },
+   "verdict": "VALID",
+   "rechecked_with_the_present_verifier": "2026-12-30"
+  }
+ ]
+}

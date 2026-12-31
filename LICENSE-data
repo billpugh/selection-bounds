@@ -1,0 +1,19 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 William Pugh
+
+The following parts of this repository are licensed under the Creative Commons
+Attribution 4.0 International License:
+
+    data/       the table of bounds, the strategy files, the refutation records
+    docs/index.html   the bounds map
+    paper/      the paper
+    docs/ and every other .md file
+
+You may share and adapt them for any purpose, provided you give appropriate
+credit, link to the license and say whether you made changes.
+
+The license text is at https://creativecommons.org/licenses/by/4.0/legalcode
+
+The programs (strategy-search/, exhaustive-search/, verifiers/, rules/,
+replicate.py, tests/) are under the MIT license in the file LICENSE.

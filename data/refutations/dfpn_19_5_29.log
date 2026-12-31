@@ -1,0 +1,18 @@
+# dfpn n=19 i=5 k=29 cfg=Config { tt_bits: 25, mc_bits: 16, mc_max_moves: 4000000, lbc_bits: 21, eps: 1.0, heur: Cs { sigma: 0.2, scale: 10.0, shift: 1.0 }, and_weak: true, and_add: 1, logp: 0.0, order_lb_first: true, lb_early: false, order_cs: true, seed: 0, jitter: 0.0, or_weak: false, oracle: None, time_limit: inf, node_limit: 18446744073709551615, progress_secs: 600.0, verbose: false }
+# tables: 6227 MB allocated
+# root key 041200000000000000000000000000000000000000000000 n=19 LB_best=26 log2Phi*=25.560
+[   600.2s] exp     2331648 (   3885/s) movegen    1282139 mc_hit    1049508 canon   161301309 (203s) lbc   65632118 (279s) tt_fill 0.006 repl          0 maxdepth 28 root pn 11 dn 9868951 rss 6481 MB
+[  1200.2s] exp     5028864 (   4190/s) movegen    2567803 mc_hit    2461060 canon   329360865 (410s) lbc  137963798 (545s) tt_fill 0.010 repl          0 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  1800.5s] exp     8710144 (   4837/s) movegen    3822732 mc_hit    4887411 canon   491188850 (609s) lbc  208734129 (817s) tt_fill 0.014 repl          0 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  2400.6s] exp    11901952 (   4958/s) movegen    5072984 mc_hit    6828967 canon   655429573 (810s) lbc  284133080 (1089s) tt_fill 0.018 repl          1 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  3000.9s] exp    15979520 (   5325/s) movegen    6145052 mc_hit    9834467 canon   777411741 (972s) lbc  338821244 (1437s) tt_fill 0.024 repl          3 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  3601.1s] exp    17143808 (   4761/s) movegen    7255570 mc_hit    9888237 canon   908138151 (1125s) lbc  412811204 (1822s) tt_fill 0.031 repl         11 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  4201.2s] exp    18818048 (   4479/s) movegen    8822067 mc_hit    9995980 canon  1075775088 (1302s) lbc  500215227 (2161s) tt_fill 0.042 repl         36 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  4801.4s] exp    20544512 (   4279/s) movegen   10473446 mc_hit   10071065 canon  1256066447 (1490s) lbc  596943945 (2484s) tt_fill 0.053 repl        118 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[  5401.8s] exp    22009856 (   4075/s) movegen   11875016 mc_hit   10134839 canon  1418776426 (1663s) lbc  687750848 (2829s) tt_fill 0.063 repl        269 maxdepth 28 root pn 11 dn 9868951 rss 6488 MB
+[...]
+RESULT n=19 i=5 k=29 DISPROVED time=10364.69s expansions=34390564 movegens=23647443 canon=2746706110 lbc=1393075475 tt_used=19091831 tt_repl=12906 rss=6485MB lo=30 hi=255
+RESULT n=19 i=5 k=29 DISPROVED time=10364.69s expansions=34390564 movegens=23647443 canon=2746706110 lbc=1393075475 tt_used=19091831 tt_repl=12906 rss=6485MB lo=30 hi=255
+# expansions by depth: 0:1 1:12 2:71 3:632 4:4466 5:29150 6:117067 7:310546 8:605114 9:981754 10:1456383 11:2011666 12:2489128 13:2721398 14:2875639 15:3340535 16:4125339 17:4678903 18:4260813 19:2760951 20:1191774 21:346482 22:70433 23:10808 24:1346 25:140 26:10 27:2 28:1
+# TT entries: 19091831 used, 26918 with a proof (ub), 13994969 with a refutation (lb)
+#   pv d= 0 n=19 b=29 bounds=[30,-1] moves alive(LB)=  1 refuted=  1 proved=  0  best pn 4611686018427387904 dn 0 | 2nd pn 4611686018427387904

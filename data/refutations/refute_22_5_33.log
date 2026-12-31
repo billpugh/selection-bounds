@@ -1,0 +1,15 @@
+== exhaustive-search refute 22 5 33 (feature w64, EXHAUSTIVE_CAP=400000000), AWS r8g.8xlarge, 2026-12-27
+V_5(22) > 33: searched 62935459 positions; wrote 56439869 nodes, 624849735 entries, 16716.6s
+	Command being timed: "exhaustive-search/target/release/exhaustive-search refute 22 5 33 43200 out/ref/r-22-5-33.txt"
+	User time (seconds): 16664.99
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:38:37
+	Maximum resident set size (kbytes): 36846012
+-rw-rw-r-- 1 ubuntu ubuntu 28266977435 Dec 28 00:57 out/ref/r-22-5-33.txt
+11e2e54f6776ee7a67fa6d87c15236aa32987cb57bc51adda21f98f9197209d2  out/ref/r-22-5-33.txt
+== check_refutation r-22-5-33.txt 22 5 33 16
+VALID: V_5(22) > 33   (56439869 nodes; 9736041378 pairs dead by the bound, 624849735 listed)
+	Command being timed: "./ckr out/ref/r-22-5-33.txt 22 5 33 16"
+	User time (seconds): 186980.21
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:16:24
+	Maximum resident set size (kbytes): 45186928
+	Exit status: 0

@@ -1,0 +1,989 @@
+% Numbers in tables and the counts quoted through macros come from tables.tex,
+% which is generated from the data. Do not type such numbers by hand.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{pdflscape}
+\usepackage[hidelinks]{hyperref}
+\input{tables}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\V}[2]{V_{#1}(#2)}
+\renewcommand{\lg}{\log_2}
+\newcommand{\repo}{\url{https://github.com/billpugh/selection-bounds}}
+\newcommand{\mapurl}{\url{https://billpugh.github.io/selection-bounds/}}
+\lstset{basicstyle=\ttfamily\scriptsize, breaklines=true, columns=fullflexible, keepspaces=true,
+        numbers=left, numberstyle=\tiny, showstringspaces=false, upquote=true}
+
+\title{Improved bounds on selecting the $i$-th largest\\ of $n$ elements for $n \le 32$}
+\author{William Pugh\\[2pt]
+  {\normalsize Dept.\ of Computer Science, Univ.\ of Maryland}\\
+  {\normalsize \texttt{pugh@umd.edu}}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $\V{i}{n}$ be the number of comparisons needed, in the worst case, to find the $i$-th largest
+of $n$ distinct elements. Of the \nCells{} cells with $n \le 32$ and $3 \le i \le \lceil n/2 \rceil$, \nExactBefore{} were
+already known exactly, and we improve a bound in \nImproved{} of the others. In \nNewExact{} cells we now
+prove the exact value. Of the other improved cells, \nOpenBoth{} have tighter upper and lower bounds, \nOpenUpperOnly{} a tighter upper
+bound only and \nOpenLowerOnly{} a tighter lower bound only. For the median the upper bound falls by 8 to 13 comparisons for $n$ from 20 to 30, and
+from 88 to 65 at $n = 32$. Every improved upper bound comes from a strategy found by a search program. Each strategy is checked by a short
+verifier in Python, printed in this paper, or by a transliteration of it into Rust when the
+strategy is too large for Python. Some lower bounds come from an
+exhaustive search that writes a refutation, checked by a second short verifier. The rest come
+from rules that relate neighboring cells, among them a rule of Sch\"onhage's that Knuth states
+without proof, which we prove. We also explain why a conjecture of the 1996 paper by Gasarch,
+Kelly and Pugh, that it is never wrong to compare two elements that have not been compared with
+anything, is false, and give a weaker form that has no known counterexample. If the weaker form
+is true, our exhaustive search gives one more lower bound, $\V{5}{25} \ge 38$, and with it two
+more exact values; these are not counted above.
+\end{abstract}
+
+\section{Introduction}
+
+How many comparisons are needed to find the $i$-th largest of $n$ elements? The question is an
+old one. Knuth \cite[Section~5.3.3]{knuth} traces it to an 1883 essay by Lewis Carroll on how to
+award second prize fairly in a tennis tournament, and to Steinhaus, who asked in 1929--30 for the
+fewest matches that determine the best two players. We write $\V{i}{n}$ for the number of comparisons that
+the best algorithm needs in the worst case, and call $i$ the \emph{rank} of the element sought,
+rank 1 being the largest. Finding the $i$-th largest is the
+same problem as finding the $i$-th smallest, with every comparison reversed; most of the
+earlier work is stated for the largest, as we state it, and some recent work \cite{cremer} for the smallest. It also follows that $\V{i}{n} = \V{n+1-i}{n}$, so it is
+enough to consider $i \le \lceil n/2 \rceil$. Ranks 1 and 2 have closed forms: $\V{1}{n} = n-1$ and
+$\V{2}{n} = n - 2 + \lceil \lg n \rceil$ \cite{knuth}. For $i \ge 3$ no general formula is known,
+and exact values have come from a mixture of hand-built algorithms, adversary arguments and
+computer search \cite{eusterbrock,gkp,oksanen,sea,cremer,tangsun}.
+
+Computed tables of exact values stopped near $n = 16$ or 17. Beyond that the best upper bounds
+were formulas \cite{kislitsyn,hs,yap,rh,aigner}, apart from one algorithm of \cite{eusterbrock}, a few values from the restricted
+searches of \cite{gkp} and one cell settled in \cite{tangsun}, and the gap between the bounds grew quickly: for
+the median of 32 elements the cost was known only to lie between 53 and 88.
+
+This paper extends the table to $n = 32$. We call a pair $(n, i)$ a \emph{cell} of the table.
+There are \nCells{} cells with $3 \le i \le \lceil n/2 \rceil$ and $n \le 32$. Our contributions are these.
+
+\begin{enumerate}
+\item \textbf{A table of bounds for all \nCells{} cells, each entry with its source}
+  (Section~\ref{sec:results}). \nExact{} cells are exact, up from \nExactBefore; \nUpperLowered{}
+  upper bounds are lower and \nLowerRaised{} lower bounds are higher than before.
+\item \textbf{Two search programs whose output is checked by short verifiers.} An upper-bound
+  \emph{strategy search} finds a strategy within a given number of comparisons
+  (Section~\ref{sec:strategy}); it found \nSearched{} of the \nCells{} upper bounds we report. A lower-bound
+  \emph{exhaustive search} shows that no strategy exists within a given number
+  (Section~\ref{sec:exhaustive}). Each writes a certificate: the strategy it found, or a
+  \emph{refutation}, a file that shows for every position reached why no comparison works. The verifier for strategies is under 200
+  lines of plainly written Python (Appendix~\ref{app:verifier}); the verifier for refutations is about 460 lines of
+  C++. Nothing in the search programs has to be trusted (Section~\ref{sec:verify}).
+\item \textbf{An explanation of why pairing first is not always optimal}
+  (Section~\ref{sec:pairing}), and a weaker pairing rule with no known counterexample.
+\end{enumerate}
+
+\paragraph{The median.} Many readers care most about the median. Table~\ref{tab:median} gives the
+range in which its cost was known to lie before this work, and the range now. The cost was known
+exactly up to $n = 15$ \cite{sea}, within 1 at $n = 16$ and within 2 at $n = 17$ \cite{cremer}; our lower bound at $n = 17$ is one higher.
+From $n = 18$ on, every upper bound in the table is new. The upper bounds grow from 1.82
+comparisons per element at $n = 17$ to 2.03 at $n = 32$. Asymptotically the median is known to
+need between $(2+\varepsilon)n$ and $2.95n$ comparisons \cite{dz99,dz01}; a recent preprint \cite{qinsun} claims, for odd $n$, an upper bound of
+$2.8752n + O(1)$ and, when $n$ is large enough, a lower bound of $2.32n$. Our figures are for small $n$, where lower-order terms
+matter, and do not bear directly on those constants.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{rcccc}
+\toprule
+$n$ & Before this work & Now & Upper bound lowered by & Upper bound per element \\
+\midrule
+\medianRows
+\bottomrule
+\end{tabular}
+\caption{The cost of finding the median of $n$ elements: the known range before this work and
+now. For even $n$ the median is rank $n/2$, which costs the same as rank $n/2+1$.}
+\label{tab:median}
+\end{table}
+
+\paragraph{What can be checked.} Every upper bound found by search is backed by a strategy that
+the Python verifier, or a line-by-line transliteration of it into Rust, accepts. Strategies of up
+to 100{,}000 positions are stored in the repository that accompanies this paper; larger ones are
+regenerated by a recorded command, and the file's SHA-256 is recorded so that a reader can see
+they obtain the same strategy we did. Each lower bound is labeled by what it rests on: a
+published result, a proved rule, or a refutation file accepted by the verifier. Of the \nNewExact{} newly exact cells, 25 have their upper-bound strategy stored and the
+other two, $\V{4}{31}$ and $\V{4}{32}$, have Kislitsyn's formula as their upper bound, so that side
+can be checked in minutes; the lower bounds are the heavier side, since six of the seven
+refutations have to be regenerated.
+
+The programs, verifiers and certificates are in the repository \repo. An interactive map of
+the table, with the history and source of every cell, is at \mapurl. Two data files
+from the repository also accompany the arXiv version of this paper as ancillary files:
+\texttt{bounds.csv}, with the lower and upper bound of every cell and the source of each, and
+\texttt{bounds.json}, with the same cells and, for each searched upper bound, the command that
+regenerates its strategy and the SHA-256 of the file, and for each lower bound the rule or search
+it comes from.
+
+\section{Background and related work}\label{sec:related}
+
+\paragraph{Formulas.} Kislitsyn \cite{kislitsyn} gave a general upper bound in 1964; his procedure
+finds the $i$ largest elements in order, with at most
+$n - i + \sum_{n+1-i < j \le n} \lceil \lg j \rceil$ comparisons \cite[Section~5.3.3, (6)]{knuth}.
+Hadian and Sobel \cite{hs} improved it for selection to
+\[ \V{i}{n} \le n - i + (i-1)\lceil \lg (n-i+2) \rceil , \]
+which Yap \cite{yap} and Ramanan and Hyafil \cite{rh} improved for some ranges. On the other
+side, Hyafil \cite{hyafil} and Kirkpatrick \cite{kirk74,kirk81} independently gave general lower
+bounds; Kirkpatrick's is
+\begin{equation}\label{eq:kirk}
+ \V{i}{n} \ge n + i - 3 + \sum_{j=0}^{i-2} \left\lceil \lg \frac{n-i+2}{i+j} \right\rceil
+   \qquad (n \ge 3i),
+\end{equation}
+and $\V{i}{n} \ge \lfloor (3n+i+1)/2 \rfloor - 3$ for $2i-1 \le n < 3i$. (Corollary~5.4 of \cite{kirk81} is printed with
+$n-i+1$ in the fraction; the definition of $K_t(n)$ on p.~163 of the same paper has $n-i+2$,
+which is what follows from his Corollary~5.3 and $\V{i}{n} \ge U_i(n+1) - 1$, where $U_i(n)$ is
+the cost of finding the $i$ largest of $n$ elements as a set, and is what we use; for $i = 2$ it is the exact value.) For rank 3 the bounds of Kirkpatrick
+\cite{kirk74,kirk13}, Aigner \cite{aigner} and Eusterbrock \cite{eusterbrock} settle most values.
+Two later bounds are stronger only for large $n$: that of Bent and John \cite{bj}, from which
+the $2n$ lower bound for the median comes, and John's bound for finding the $i$ largest as a set
+\cite{john88}, which is also a bound for selection. For $n \le 32$ neither exceeds the lower
+bounds above in any cell; at the median John's bound passes Kirkpatrick's only beyond
+$n = 128$. Knuth \cite[Section~5.3.3]{knuth} surveys all of this and gives a table for
+$n \le 10$.
+For upper bounds, Table~\ref{tab:bounds} uses the smaller of each formula at $(n,i)$ and at the
+dual rank $(n, n+1-i)$.
+
+\paragraph{Computed tables.} Eusterbrock's computer-assisted search for an adversary at rank 3
+\cite{eusterbrock} led to an optimal algorithm for 22 elements. Gasarch, Kelly and Pugh \cite{gkp}
+then used minimax search to produce a table covering several ranks: exact values for every rank
+through $n = 10$, ranks up to 4 at $n = 11$ and up to 3 at $n = 12$, and upper bounds up to
+$n = 20$ from searches limited to a few kinds of comparison. Oksanen \cite{oksanen} completed
+every rank through $n = 13$ and most of $n = 14$ and 15. D\"orrer, Gendle, Betz, von Smercek,
+Steding and Stober \cite{sea} used a backward search to settle every rank through $n = 15$ and
+ranks up to 6 at $n = 16$; they corrected one of Oksanen's values and found the first
+counterexample to the pairing conjecture of \cite{gkp}, that comparing two elements not yet
+compared with anything is never a mistake (Section~\ref{sec:pairing}). Cremer \cite{cremer} settled $\V{7}{16} =
+28$ and $\V{5}{17} = 27$ and lowered five more upper bounds at $n = 16$ and 17, with a
+proof-number search; his lower-bound argument and his certificates are checked in Lean. Tang and
+Sun \cite{tangsun} refuted a conjecture of Yao's and, among other results, proved $\V{4}{27} = 37$.
+
+Three ideas in this paper are taken from that work. The \emph{counting bound} that both our
+programs use to discard positions is Cremer's (Section~\ref{sec:bound}). The \emph{step rule}
+below is an exercise in Knuth \cite[exercise 5.3.3--3]{knuth}; \cite{sea} prove it as their transfer
+lemma and use it to extend a computed table. And the practice of emitting a certificate that a
+separate program checks follows \cite{cremer}, although our verifiers are ordinary short programs,
+not formal proofs.
+
+\paragraph{Credit.} Each bound in our table is credited to the earliest published source we know that attains
+it. Where a lower bound follows from an earlier result by the rules of Section~\ref{sec:rules}, the
+data files name both the result and the rule. We
+had found six of the upper bounds for $n = 16$ and 17 earlier in 2026, unpublished; Cremer
+published them first and they are credited to him.
+
+\section{Rules that relate neighboring cells}\label{sec:rules}
+
+Three rules carry a bound in one cell to bounds in others. After every new result we apply them
+to the whole table until nothing changes.
+
+\paragraph{The step rule.} $\V{i}{n} \ge \V{i}{n-1} + 1$ \cite[exercise 5.3.3--3]{knuth}, \cite{sea}. Read one way it carries a lower
+bound up a column; read the other way it carries an upper bound down:
+$\V{i}{n-1} \le \V{i}{n} - 1$. With duality it also gives $\V{i}{n} \ge \V{i-1}{n-1} + 1$.
+
+\paragraph{Sch\"onhage's rule.} For $n \ge 5$ and $2 \le i \le n-2$,
+\begin{equation}\label{eq:schonhage}
+  \V{i}{n} \ge \min\bigl( \V{i}{n-1} + 2,\; \V{i-1}{n-1} + 3,\; \V{i}{n-2} + 3 \bigr).
+\end{equation}
+Knuth states this in exercise 26 of Section~5.3.3 \cite{knuth}, crediting Sch\"onhage (1974). The
+exercise states it for $U_i(n)$, the cost of finding the $i$ largest as a set, and adds that it
+holds for $V$ as well; the printed answer gives the adversary for $U$ only. We wrote the argument
+out for $V$ (Appendix~\ref{app:schonhage}). By duality the rule can also be read with $i$
+replaced by $n+1-i$, and we apply both forms. A companion rule from the same exercise,
+$\V{i}{n} \ge 2 + \min(\V{i}{n-1}, \V{i-1}{n-1})$ for $n \ge 3$ and $2 \le i \le n-1$, is applied as
+well; it too is stated for $U$, and the appendix proves it for $V$.
+
+No earlier computed table applied these two rules. Without them, \nSchonhageRaised{} of the lower
+bounds in Table~\ref{tab:bounds} would be lower, by up to \nSchonhageMax, and \nSchonhageExact{}
+cells would not be exact: \schonhageExactList. One of them, $\V{6}{17} = 29$, follows from
+published bounds alone: $\V{6}{16} = 27$, $\V{5}{16} = 26$ and $\V{6}{15} = 26$ \cite{sea} give
+$\V{6}{17} \ge \min(27+2,\, 26+3,\, 26+3) = 29$, and Cremer \cite{cremer} proved $\V{6}{17} \le 29$.
+
+\paragraph{Kirkpatrick's formula.} The lower bound~(\ref{eq:kirk}) of Section~\ref{sec:related},
+with its companion for $2i-1 \le n < 3i$, is a formula and not a relation between cells; we use it as a
+lower bound on each cell. For $n = 26$ to 32 it meets Kislitsyn's upper bound, so
+$\V{3}{n}$ is exact there; the lower bounds are credited to Kirkpatrick.
+
+\section{The game and a plain exhaustive search}\label{sec:game}
+
+Both of our programs are searches of one game, and both are easiest to understand as changes
+to the plainest search of it. This section describes that search.
+
+\paragraph{Positions.} A \emph{position} is a strict partial order $P$ on $n$
+elements, the comparisons answered so far with everything that follows from them, together with
+a rank $i$ and a \emph{budget} $b$, the number of comparisons still allowed. The algorithm picks
+two unordered elements; the adversary picks the answer. A position is \emph{final} if one element is known to be the $i$-th largest, that is, exactly
+$i-1$ elements are known to be above it and $n-i$ below. A position with budget $b$ can be
+\emph{won} if the algorithm can reach a final position within $b$ comparisons whatever answers
+the adversary gives. Put another way, either the position is final, or $b \ge 1$ and some
+comparison leads, on both answers, to a position that can be won with budget $b-1$. A
+\emph{strategy} within $b$ comparisons names such a comparison for every position that can
+arise. We write $V(P, i)$ for the smallest budget with which $P$ can be won, so that $\V{i}{n}$
+is $V(P, i)$ for the order on $n$ elements with no relations.
+
+\paragraph{Removing decided elements.} An element with at least $i$ elements above it cannot be
+the answer; it is removed. An element with at least $n-i+1$ elements below it cannot be the answer
+either; it is removed and $i$ is reduced by one. This is repeated until no element can be
+removed. The reduced position can be won with the same budgets as the original
+(Lemma~\ref{lem:elim} in Appendix~\ref{app:bound}). Earlier
+searches do the same \cite[Section~3]{gkp}, and so do ours: positions are stored after this
+reduction, so the number of elements falls as the search goes deeper.
+
+\paragraph{The plain search.} To decide whether a position with budget $b$ can be won: if it is
+final, it can. If not and $b = 0$, it cannot. Otherwise take each pair of unordered elements in
+turn, and decide in the same way whether both of the positions it leads to can be won with
+budget $b-1$; if that holds for some pair the position can be won, and if it holds for none it
+cannot. Applied to $n$ unordered elements with budget $b$, this decides whether
+$\V{i}{n} \le b$.
+
+\paragraph{The table.} The same position is reached along many paths, so results are kept in a
+table. Two positions that differ only in the names of their elements are \emph{isomorphic} and
+can be won with the same budgets, as can a position and its dual, in which every relation is
+reversed and $i$ becomes $n-i+1$; the table should treat these as one position. A position that
+can be won with budget $b$ can be won with any larger budget, and one that cannot be won with
+$b$ cannot be won with any smaller.
+
+\paragraph{Two kinds of answer, each with its own certificate.} A search for a strategy
+within $b$ comparisons ends in one of two ways. If the search succeeds, the comparisons it chose
+form a strategy. A strategy is not a list of comparisons to make in order: it names the
+comparison to make at the starting position, and then, for each answer the adversary may give,
+the comparison to make at the position that answer leads to, and so on until a final position is
+reached. So it is a tree of positions, or a graph once positions reached in several ways are
+shared. It can be written out and checked without the search. If it
+fails after trying every pair at every position, then $\V{i}{n} > b$, and what can be written
+out is the reason each position failed. Section~\ref{sec:verify} describes both kinds of file
+and their verifiers.
+
+As it stands, the plain search is far too slow for anything but small problems whose values
+are already known exactly. The lower-bound search of
+Section~\ref{sec:exhaustive} leaves out only work that cannot change the answer, so its failure
+still proves $\V{i}{n} > b$. The upper-bound search of Section~\ref{sec:strategy} goes further
+and leaves out work that might have led to a strategy; it is much faster, but when it fails
+that does not mean that no strategy exists. Before either, Section~\ref{sec:pairing} looks at an old idea for shrinking
+the search that both programs use: fixing the first comparisons.
+
+\section{Why pairing first is not always optimal}\label{sec:pairing}
+
+The 1996 paper \cite[Section~4.1]{gkp} conjectured that if two elements have not yet been compared
+with anything, comparing them with each other is at least as good as any other comparison.
+D\"orrer et al.\ \cite{sea} found the first counterexample: $\V{5}{12} = 19$, while a strategy
+that always pairs such elements needs 20: after six pairs, no strategy finishes in the 13
+comparisons that remain. They gave the numbers and no explanation.
+
+\paragraph{The explanation.} Call an element of a position \emph{fresh} if the position relates it to nothing: it has
+not been compared, or every element it was compared with has since been removed
+(Section~\ref{sec:game}). A fresh element has two uses: as half of a pair, or as a probe into
+a structure that already exists. For the 5th largest of 12, an optimal strategy pairs ten
+elements and holds two back. On many sequences of answers the two are never needed as probes.
+But after some sequences the strategy has to compare one of them with a well-chosen element of
+the structure built from the other ten; in the strategy we examined, of 99 positions, this
+happens in one. There, whichever way the comparison goes, two elements are removed at once, and
+an exhaustive calculation shows that the only optimal comparisons at that position are those
+between that element and one of the two held back. On
+the way to that position, comparing the two held-back elements with each other gains nothing: the
+position with the pair needs exactly as many further comparisons as the position without it. This
+shows how the last pair can be worth nothing. It is one position in one strategy, and does not
+by itself show that every strategy that pairs everything loses a comparison; that is the
+exhaustive result above.
+
+Early in the game there is little to probe, which is what makes pairing first a natural guess.
+
+\paragraph{A second failure.} $\V{4}{22} = 31$, but a strategy that begins by pairing all 22
+elements needs 32 comparisons in all: the 11 that form the pairs and 21 more.
+
+\paragraph{The weaker pairing rule.} ``In a position with at least three fresh elements, some optimal strategy begins by comparing two of them.'' Like
+the conjecture of \cite{gkp}, it is meant of every position, not only of the opening. In both
+failures, stopping one pair early costs nothing: with five pairs and two single elements
+$\V{5}{12}$ is reached in 19, and with ten pairs and two single elements $\V{4}{22}$ is reached in
+31. Both failures have even $n$; with odd $n$ pairing leaves one element over anyway. We know no
+counterexample to the weaker rule.
+
+Assuming the rule greatly reduces the work of an exhaustive search for a lower bound, because
+at every position with three or more fresh elements only one comparison has to be tried. For the
+three new lower bounds that we confirmed both ways, the search without the rule
+visited 5 to 10 times as many positions and, in the two timed on the same machine, took 9 and 14 times as long
+(Section~\ref{sec:exhaustive}). For $\V{5}{25}$ the difference decides what we can prove. A
+search restricted by the rule finds no strategy within 37 comparisons, in 96 million positions
+and under three hours; the same search without the rule ran for 39 hours, using 103~GB of memory, without finishing, and we stopped it.
+So if the rule is true, two more cells of our table are exact: with our upper bounds,
+$\V{5}{25} = 38$ and, by the step rule, $\V{5}{26} = 39$. We do not count these as results:
+the table has $37 \le \V{5}{25} \le 38$ and $38 \le \V{5}{26} \le 39$.
+
+\section{The lower-bound exhaustive search}\label{sec:exhaustive}
+
+The exhaustive search is the plain search of Section~\ref{sec:game}: it asks whether
+$\V{i}{n} \le b$ and considers \emph{every} pair of unordered elements at every position it
+expands. What it adds is a lower bound on the comparisons a position needs, which lets it
+refuse most positions without searching them.
+
+\paragraph{The counting bound.}\label{sec:bound} An \emph{up-set} is a set of elements that contains everything
+above each of its members. For an up-set $L$ of size $i-1$, let $b(L)$ be one less than the
+number of maximal elements of its complement. For an up-set $A$ of size $i$, let $a(A)$ be one
+less than the number of minimal elements of $A$. Cremer's bound \cite{cremer} is
+\[ \Phi^* = \sum_{L} \bigl(2^{b(L)} - b(L) - 1\bigr) + \sum_{A} 2^{a(A)}, \qquad
+   V(P, i) \ge \lceil \lg \Phi^* \rceil . \]
+A position whose $\Phi^*$ exceeds $2^b$ cannot be won. Cremer's second bound, called KEY, is
+\[ \mathrm{KEY} = \max_{L,\,e} \bigl( a(L \cup \{e\}) + b(L) \bigr), \qquad V(P, i) \ge \mathrm{KEY}, \]
+the maximum being over up-sets $L$ of size $i-1$ and maximal elements $e$ of the complement of
+$L$. It says that if $e$ is the answer and $L$ the set above it, each other minimal element of
+$L \cup \{e\}$ must still win a comparison and each other maximal element of the complement
+must still lose one. $\Phi^*$ is the stronger bound while many answers remain possible, and KEY
+when few do. Cremer states both for the $i$-th smallest, with
+down-sets where we have up-sets; they are the same bounds with the order reversed. He proves both in Lean; Appendix~\ref{app:bound} gives a direct proof of both,
+so that this paper can be read on its own.
+
+The exhaustive search leaves work out in four ways only, none of which can change the answer.
+\begin{itemize}
+\item \emph{The bound.} A position is not expanded if Cremer's bound,
+  $\max(\lceil \lg \Phi^* \rceil, \mathrm{KEY})$, exceeds its budget, and a comparison is not
+  tried if the bound of either outcome exceeds the budget less one.
+\item \emph{Ranks 1 and 2,} and their duals, are decided directly
+  (Proposition~\ref{prop:rank2}).
+\item \emph{The table.} A position already won within the budget is won; a position that
+  already failed at the same budget, with every comparison tried, fails.
+\item \emph{Duplicates.} Of the comparisons at a position that lead to the same unordered pair
+  of outcomes, one is tried. A comparison is abandoned as soon as one outcome fails.
+\end{itemize}
+The table and the duplicate test use a 128-bit digest of an exact canonical form, so isomorphic
+positions share a key. If a search runs to the end and finds no strategy within $b$
+comparisons then $\V{i}{n} > b$, provided the program is correct and no two positions that are
+not isomorphic shared a digest. We do not ask the reader to accept either: the bounds we report rest on the
+refutation files below, and an accepted refutation proves $\V{i}{n} > b$ whatever the search did.
+
+\paragraph{The bound for every comparison at once.} The search wants the bound not for the
+position in hand but for each position a comparison could lead to: for $n$ elements, up to
+$n(n-1)$ of them. Computing $\Phi^*$ separately for each is the dominant cost. Adding one
+relation $u > v$ to a position changes its up-sets in a simple way: some are lost, and for
+the others $b(L)$ or $a(A)$ either stays the same or falls by one, according to where $u$ and
+$v$ lie (Lemma~\ref{lem:terms} in Appendix~\ref{app:bound}). So one enumeration of the up-sets
+of $P$ serves for every comparison. During the enumeration each up-set adds its term to the entries $(u,v)$ of an
+$n \times n$ table that it affects; these entries form a few rectangles, so they are added a row at a time. On positions sampled
+from play at $n = 18$, $i = 9$ this was about 90 times faster than computing the bound of each
+child separately, and 72 to 87 times faster than doing so but stopping each as soon as it
+exceeds the budget; it gives exactly the same numbers. Removing decided elements does not change
+$\Phi^*$ (Lemma~\ref{lem:elim}), so the values are also those of the reduced children.
+
+\paragraph{Which outcome first.} A comparison fails as soon as one of its two outcomes cannot be
+won. The search therefore tries first the outcome with the larger $\Phi^*$, the one that looks
+better for the adversary, and tries the other only if the first can be won. In a search that
+fails, this choice is nearly always right: in the search for $\V{4}{23} > 32$ the outcome tried
+first was a failing one for all but 0.09\% of the comparisons, and the positions visited under
+the others were 0.5\% of the total.
+
+\paragraph{Refutation files.} A failed exhaustive search can be written out. The file has one
+line per refuted position. For every unordered pair $\{u,v\}$ of the position, either the line
+names an outcome, the refuted position it leads to, and the relabeling that shows the two are
+the same; or it names nothing, and then one outcome must be ruled out by $\Phi^*$ or KEY, which
+the verifier recomputes from the definitions. So every pair is covered, and only some are
+listed. The files are still large, 6.6~MB to 67~GB.
+
+\paragraph{The weaker pairing rule as an option.} If the weaker pairing rule of Section~\ref{sec:pairing} is true, a search need
+try no other comparison while three or more fresh elements remain. The exhaustive search has
+this as an option; it applies the rule at any position in which three or more of the remaining
+elements are related to nothing. We tried it on 20 exact cells with $n = 12$ to 16, with a time limit. It changed no value: in 19
+the strategy at the exact value was found under the rule, and one search did not finish with or
+without it. In the 13 cells where both searches one below the exact value finished, the rule
+visited 1.9 to 11 times fewer positions. A search that finds no strategy under the rule gives a lower
+bound only if the rule is true, so such bounds are kept out of the table. We use the rule as a
+cheap first test. Our procedure for a new lower bound is now to search under the rule first; only if that
+search ends with no strategy do we repeat it with no assumption, which is the search that
+counts. Four such searches for new bounds have ended with no strategy. Three suggested
+$\V{5}{21} \ge 33$, $\V{5}{22} \ge 34$ and $\V{4}{28} \ge 39$; all three were then confirmed by a
+search with no assumption, 5 to 10 times larger, and all three cells are exact. The fourth
+found no strategy for $\V{5}{25}$ within 37 after 96 million positions; the search with no
+assumption did not finish in 39 hours and was stopped. The refutation verifier has an option to
+assume the rule (Section~\ref{sec:verify}). With it, the verifier accepts the refutation written by
+this fourth search (85 million positions, 26~GB), so the conditional bound $\V{5}{25} \ge 38$ rests on the verifier and the rule,
+not on the search program. No bound in Table~\ref{tab:bounds} depends on the weaker rule.
+
+\paragraph{Results.} Seven lower bounds come from exhaustive search: $\V{5}{18} \ge 29$,
+$\V{4}{19} \ge 28$, $\V{5}{21} \ge 33$, $\V{5}{22} \ge 34$, $\V{3}{23} \ge 30$, $\V{4}{23} \ge 33$
+and $\V{4}{28} \ge 39$. For each, a refutation file was written and accepted by the verifier
+(Table~\ref{tab:refutations}). $\V{4}{19} \ge 28$ was first obtained by running Cremer's
+published solver, unchanged, until it exhausted the budget, and the same solver also gives
+$\V{5}{18} \ge 29$; he built it for upper bounds, and used this way it leaves no checkable proof.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Refuted & Positions & File size \\
+\midrule
+$\V{3}{23} \le 29$ & 6{,}737 & 6.6 MB \\
+$\V{4}{19} \le 27$ & 197{,}760 & 90 MB \\
+$\V{4}{23} \le 32$ & 2{,}518{,}574 & 1.4 GB \\
+$\V{5}{18} \le 28$ & 22{,}558{,}558 & 7.6 GB \\
+$\V{4}{28} \le 38$ & 15{,}967{,}530 & 14.7 GB \\
+$\V{5}{22} \le 33$ & 56{,}439{,}869 & 28.3 GB \\
+$\V{5}{21} \le 32$ & 157{,}888{,}237 & 67.0 GB \\
+\bottomrule
+\end{tabular}
+\caption{Refutation files accepted by the verifier. Only the first is stored; the repository
+gives the command and the SHA-256 for each.}
+\label{tab:refutations}
+\end{table}
+
+\section{The upper-bound strategy search}\label{sec:strategy}
+
+The upper-bound search looks for a strategy for $\V{i}{n}$ within $b$ comparisons, and writes
+the strategy to a file if it finds one. The search is \emph{incomplete}: when it finds no
+strategy, that does not mean that none exists. Giving up completeness lets it leave out far
+more of the search than the exhaustive search can, which makes both successful and unsuccessful
+searches faster.
+
+\paragraph{What it keeps from the exhaustive search.} The strategy search starts from the same
+search and gives up exactness for speed. It removes decided elements, decides ranks 1 and 2
+directly, computes $\Phi^*$ for every comparison at once, and tries the outcome with the larger $\Phi^*$ first, as the exhaustive search does (its own code for the bound also
+reuses sums along the enumeration tree). It
+does not use KEY, which would rule out little that the search does not already avoid: in the ten
+searches where we tried refusing positions whose KEY exceeds the budget, with and without the give-up rule described below, the
+number of positions searched fell by about 1\% at most. Where the exhaustive search identifies
+positions and duplicate comparisons exactly, the strategy search uses faster tests that can be
+wrong, described below. And at each position it tries only a few comparisons. The two are
+separate programs.
+
+\paragraph{The search.} It is a depth-first search of the game. At a position with budget $b$ it
+computes $\Phi^*$ for both outcomes of every comparison (Section~\ref{sec:bound}) and keeps the
+comparisons for which both are at most $2^{b-1}$, less a margin described below. It orders them,
+and tries the best $w$ in turn. A comparison succeeds if both outcomes, with budget $b-1$, can be
+won. The \emph{width} $w$ is a parameter of the search, like the budget: each recorded search
+states the range of widths it was given, which ends at 10 or less. A search that fails at one width may be repeated
+at a larger one, but a small width is not always the quick one: a search at too small a width can
+run far longer before it fails than the successful search at the right width.
+
+\paragraph{The table.} Results are kept in a hash table with 8 bytes per position: a tag, the
+smallest budget at which the position was won, and a budget and width at which it
+failed. The key is a 64-bit hash that is the same for isomorphic positions and for a position
+and its dual. It is computed by \emph{color refinement}: every element starts with a color
+computed from how many elements are above and below it and how many of those it shares with each
+other element, and three times over each element's color is replaced by a hash of its own color and the colors of the elements above and below it.
+Elements that an isomorphism maps to each other always get the same color; the converse can
+fail, so the hash is not a canonical form: two different
+positions can share a hash. This cannot produce a false bound, because the bound rests on the
+strategy file and the verifier, which tests isomorphism exactly.
+
+\paragraph{Ordering comparisons.} Every comparison that passes the bound gets a \emph{score},
+lower being better: $\lg C$ for its worse outcome, where $C$ is the number of pairs (answer, set
+of the $i-1$ elements above it) still possible. $C$ is the sum, over up-sets $A$ of size $i$,
+of the number of minimal elements of $A$. Once one comparison has been tried, those whose score is more than 0.5 above the best
+are dropped. The rest are tried with symmetric comparisons first, and in order of score within
+the symmetric ones and within the others.
+
+Call a comparison \emph{symmetric} if some
+  automorphism of the position exchanges its two elements. Its two outcomes are then isomorphic,
+  so only one of them has to be searched: the second is found in the table. A symmetric
+  comparison that works therefore costs about half as much to establish, and the strategy below
+  it has about half as many positions. The search treats a comparison as symmetric when its two
+  elements have the same color. That is a cheap test and not a proof: equal colors alone never suffice to accept a
+  comparison, and each outcome is examined on its own. A wrong test cannot lead to a wrong strategy; it can cost time, or at a
+  given width put a poor comparison ahead of one that would have worked. It is rarely wrong. In the
+  \nStored{} stored strategies, 1.29 million positions, there are 2{,}662{,}492 unordered pairs
+  of elements with the same color, and in every one the two outcomes are isomorphic. In the
+  other direction, of the 76 million pairs with different colors, 1{,}021 have isomorphic
+  outcomes all the same.
+
+At most $8w$ classes of comparison are looked at, a class being the comparisons whose elements
+have the same pair of colors and are, or are not, in the same component, and a comparison is skipped if its class has already been tried or
+if its two outcomes have the same hashes as those of one already tried; these too are
+heuristics.
+
+This ordering matters a great deal. An alternative that we tried is to order comparisons by a
+score computed from $\Phi^*$ of the two outcomes, which the search already has, with no first key.
+It is not as good. Table~\ref{tab:symmetric} compares the two on four bounds: strategies are 2.4
+to 7.1 times smaller with the ordering we use, and the search visits 2.6 to 6.9 times fewer
+positions. Neither key does it alone: with the count as the score but without symmetric
+comparisons first, the strategy for $\V{10}{24} \le 46$ is more than twice as large as with the
+ordering by $\Phi^*$.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{By $\Phi^*$} & \multicolumn{2}{c}{Symmetric first, then count} \\
+Bound & Strategy & Searched & Strategy & Searched \\
+\midrule
+$\V{9}{18} \le 33$, $w = 3$ & 5{,}003 & 21{,}187 & 2{,}060 & 8{,}293 \\
+$\V{11}{22} \le 43$, $w = 2$ & 208{,}425 & 220{,}482 & 47{,}221 & 52{,}059 \\
+$\V{11}{23} \le 45$, $w = 2$ & 694{,}669 & 778{,}031 & 97{,}741 & 113{,}273 \\
+$\V{10}{24} \le 46$, $w = 2$ & 237{,}051 & 310{,}067 & 58{,}184 & 88{,}194 \\
+\bottomrule
+\end{tabular}
+\caption{Positions in the strategy, and positions searched, for the same bound and width under
+the ordering by $\Phi^*$ and the one we use, all other settings being the defaults (the ordering
+by $\Phi^*$ is \texttt{CNT=0 SYM=0 C=-.6}). Every strategy was accepted by a verifier.}
+\label{tab:symmetric}
+\end{table}
+
+\paragraph{The give-up rule.} The \emph{slack} of a position is $b - \lg \Phi^*$, the room
+between the budget and the counting bound. In positions that were won in earlier searches the
+slack is rarely small, and how small depends on $b$, on $n$ and on how close the rank is to the
+median. We fitted a linear function of these to the low end of the observed slack. The search
+gives up on a position whose slack is below the fitted value minus a margin, and it asks for a
+small extra margin, growing with $b$, when testing the two outcomes of a comparison.
+
+This rule is a heuristic and we make no claim for it beyond the results. It decides which
+strategies the search finds and how long it takes. It cannot make a wrong strategy pass the
+verifier. It helps most on the large searches, where it is what keeps them small. It can hurt
+where the bound sought is the exact value or close to it, and at low ranks, because there the
+positions of a winning strategy have little slack and the rule gives up on them. So every search
+is first run with the rule. If it ends having tried every comparison it was willing to try, it
+is run again without the rule and without the cut on scores; if it was stopped by its time
+limit or by a full table, it is not, since we expect it would only be larger without the rule.
+\nGiveUpOff{} of the \nSearched{} recorded searches needed the second run, \nGiveUpOffLow{} of
+them at ranks up to 5; each record says which it was.
+
+\paragraph{The opening.} In a position where every element is related to at most one other, the search applies
+the weaker pairing rule of Section~\ref{sec:pairing} in place of the ordering: as long as three
+or more elements are fresh, it compares two of them and tries nothing else.
+For even $n$ it therefore stops when only two such elements remain, and for odd $n$ when one
+does. The bound is expensive in these positions and does not distinguish one pairing from
+another. Nothing rests on the rule being true: a wrong opening can only make the search fail.
+
+\paragraph{Writing the strategy.} After a successful search the strategy is written breadth-first
+from the starting position. For each position the writer picks a comparison whose two outcomes
+are recorded as won, preferring outcomes already in the file. Two positions share a line only if
+they have the same budget and the same 128-bit digest of their canonical form; the verifier
+checks the isomorphism itself. As with every other choice the search makes, an error here could only produce a
+file that the verifier rejects. If the table has lost an entry, the writer searches that position again.
+With one thread, as in every recorded search, the search and the writer are deterministic: the same command writes the same file, so a reader
+who regenerates a strategy can compare its SHA-256 with the one we recorded.
+
+\paragraph{Cost.} Most cells take seconds. Table~\ref{tab:largest} lists the largest strategies.
+Regenerating all \nSearched{} takes about \cpuHoursAll{} CPU-hours.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Bound & Positions in the strategy & Hours to regenerate \\
+\midrule
+\largestRows
+\bottomrule
+\end{tabular}
+\caption{The largest strategies. Times are for search and writing together, on one processor core.}
+\label{tab:largest}
+\end{table}
+
+\section{Certificates and verifiers}\label{sec:verify}
+
+\paragraph{The strategy file.} One line per position: an identifier, $n$, $i$, the budget, and
+for each element a mask of the elements known to be smaller. Then either the word
+\texttt{solved}, or the two elements to compare and the identifiers of the positions to go to for
+each answer.
+
+\paragraph{The verifier.} Appendix~\ref{app:verifier} prints it in full. It checks, for every
+line:
+\begin{itemize}
+\item no identifier is used twice, and the position with identifier 0 has the $n$, $i$ and
+  budget claimed, and no relations;
+\item the masks are a strict partial order;
+\item a position marked solved has one element and rank 1;
+\item any other position names two different, unordered elements, and has budget at least 1;
+\item for each answer, the position named has budget exactly one less, and is isomorphic to the
+  position that the answer leads to after closing under transitivity and removing decided
+  elements.
+\end{itemize}
+
+\begin{theorem}
+If the verifier accepts a file for $(n, i, b)$, then $\V{i}{n} \le b$.
+\end{theorem}
+\begin{proof}[Proof sketch]
+By induction on the budget, every position in an accepted file can be won within its budget. A
+solved position has one element left, which is the answer, because each removal of a decided
+element preserved the identity of the answer. For any other position, the comparison named is
+legal; whichever answer the adversary gives, the resulting order is the one the verifier
+computed, the removals it made are sound, and the resulting position is isomorphic to one in the
+file with budget one less, which can be won by induction. The first position is the problem
+itself, the position with identifier 0. The full argument is in the repository.
+\end{proof}
+
+Budgets strictly decrease along every reference, so a file cannot justify a position by a cycle.
+
+\paragraph{Large strategies.} The Python verifier needs about ten minutes per million positions,
+and the largest strategy has 78 million. For the large ones we use a transliteration of it
+into Rust, written function by function with each Python statement quoted above the Rust that
+stands for it. A note in the repository sets the two side by side and argues that the Rust
+accepts only files that the Python would accept given enough time and memory; where they differ, in reading the file, the Rust is
+the stricter. Tests confirm that the two give the same verdict on valid files and on 1{,}100
+files corrupted in one place. Of the \nSearched{} recorded strategies, the Python
+verifier accepted the \nStored{} that have up to 100{,}000 positions, and the transliteration
+accepted the other \nRegenerated.
+
+\paragraph{The refutation verifier.} It is about 460 lines of C++, written to be read, and shares
+no code with the search.
+For every line it checks that the order is a strict partial order and is not already solved, and
+that, if its budget is not 0, every unordered pair is covered in one of the two ways described in
+Section~\ref{sec:exhaustive}. It relies on the two bounds $\Phi^*$ and KEY, which Cremer proved in
+Lean and which are proved again in Appendix~\ref{app:bound}, and on the soundness of removing
+decided elements (Lemma~\ref{lem:elim}). Given the option \texttt{pairing}, at a position with three or more fresh elements it asks only
+that the pair of the two lowest-numbered fresh elements be covered, and it reports the bound as
+holding if the weaker pairing rule is true. Without the option it asks that every incomparable pair
+be covered, and so rejects any file that needs the rule.
+
+\paragraph{What is and is not claimed.} Our verifiers are short programs, meant to be read. They
+are not formal proofs; Cremer's work \cite{cremer} goes further in that respect.
+
+\section{Results}\label{sec:results}
+
+Table~\ref{tab:bounds} gives the bounds for every cell; the same table, with the source of
+every bound, is in the files \texttt{data/bounds.csv} and \texttt{data/bounds.json} of the
+repository (Section~\ref{sec:repro}). Table~\ref{tab:history} shows how the
+number of exact cells has grown.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrr}
+\toprule
+After & Cells exact & Change \\
+\midrule
+\historyRows
+\bottomrule
+\end{tabular}
+\caption{Exact cells among the \nCells{} with $3 \le i \le \lceil n/2 \rceil$ and $n \le 32$.
+The step rule is applied at every step from 2025 on, as those papers applied it; Sch\"onhage's
+rules are applied only in the last row.}
+\label{tab:history}
+\end{table}
+
+\paragraph{Newly exact.} \newExactList.
+
+In nine of these cells both bounds are ours: $\V{6}{19}$, $\V{5}{20}$, $\V{6}{20}$, $\V{4}{21}$,
+$\V{5}{21}$, $\V{4}{22}$, $\V{5}{22}$, $\V{6}{22}$ and $\V{5}{23}$. In $\V{6}{18}$ the upper bound
+is ours and the lower bound follows from Oksanen's values \cite{oksanen} by Sch\"onhage's rule. In
+$\V{6}{17}$ the upper bound is Cremer's and the lower bound follows from \cite{sea} the same way. In the other sixteen the upper
+bound was already published and our part is the lower bound: Kislitsyn's formula for
+$\V{3}{23}$ to $\V{3}{25}$ and $\V{4}{28}$ to $\V{4}{32}$ (Aigner claimed that the rank-3 values were
+exact but did not prove it for these $n$ \cite{eusterbrock,kirk13}); Hadian and Sobel's formula for
+$\V{5}{18}$ and $\V{5}{19}$; Ramanan and Hyafil's formula for
+$\V{4}{19}$ and $\V{4}{20}$; and
+Tang and Sun's $\V{4}{27} = 37$ with the step rule for $\V{4}{23}$ to $\V{4}{26}$. Rank 4 is now exact for every
+$n \le 32$.
+
+\paragraph{Upper bounds.} \nSearched{} of the \nCells{} cells have an upper bound found by the
+strategy search, including every median from $n = 18$ to 32. The other five rest on published
+results or formulas. In \nUpperLowered{} cells the bound is lower than any
+published bound we know of.
+
+\paragraph{Lower bounds.} \nLowerRaised{} are higher than before. Seven come from exhaustive
+search, each with a verified refutation. The rest come from applying the rules of
+Section~\ref{sec:rules} to published bounds and to those seven; three of them,
+$\V{4}{20} \ge 29$, $\V{5}{20} \ge 31$ and $\V{4}{21} \ge 30$, which follow from the seven by the
+step rule, were also found directly by searches that left no file.
+
+Not all of this needed a new search. Applying all the rules of Section~\ref{sec:rules} to the
+table as it stood before this work, with nothing added, already makes \nExactClosed{} cells exact
+instead of \nExactBefore, and brings \nLowerByRules{} of the \nLowerRaised{} improved lower bounds
+to their present values. The other \nLowerNeedSearch{} need the seven searches.
+
+\paragraph{Limits.} Our upper bounds are limited by computing time and memory, and by a search
+that is selective. For $n \ge 27$, 25 cells have bounds 7 to 9 apart. The upper bounds there are
+valid, but we do not claim they are tight, and more computing time or better heuristics may lower
+them.
+
+\begin{landscape}
+\begin{table}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{r*{\boundsCols}{c}}
+\toprule
+\boundsHead
+\midrule
+\boundsRows
+\bottomrule
+\end{tabular}
+\caption{Bounds on $\V{i}{n}$. A single number is an exact value; otherwise lower bound, dash,
+upper bound. Bold marks a value settled, or a bound improved, by this work.}
+\label{tab:bounds}
+\end{table}
+\end{landscape}
+
+\section{Reproducing the results}\label{sec:repro}
+
+The repository contains the two search programs, the verifiers, the data, the
+programs that apply the rules, and the source of this paper and of the map. It is released under
+the MIT license (code) and CC~BY~4.0 (data, map and paper).
+
+\begin{itemize}
+\item \textbf{The data.} The table is in two files meant to be read by people and programs alike.
+  The file \texttt{data/bounds.csv} has one row per cell: the two bounds and the source of
+  each. The file \texttt{data/bounds.json} has the same cells with, for each searched upper bound, the exact
+  command, the number of positions in the strategy and its SHA-256, and for each lower bound the
+  rule or search it comes from. Both are also ancillary files of the arXiv version of this paper.
+\item \textbf{Stored strategies.} The \nStored{} strategies of up to 100{,}000 positions are in the
+  repository, \positionsStored{} positions in all. The Python verifier checks all of them in
+  about ten minutes on one core.
+\item \textbf{Regenerated strategies.} The other \nRegenerated{} are too large to store. Each is
+  regenerated by its recorded command, which is deterministic, so the reader can compare the
+  SHA-256 of what they obtain with the one we recorded, and then run a verifier. The slowest
+  takes about six hours to regenerate.
+\item \textbf{Refutations.} One is stored; the others are regenerated the same way, each by
+  its own command.
+\item \textbf{One command} runs any of three levels of check: a few minutes, every strategy that
+  takes under about ten minutes to regenerate, or every strategy. Each level also checks the two smallest refutations.
+\end{itemize}
+
+A table in the repository says which file and function implements each part of
+Sections~\ref{sec:game} to~\ref{sec:verify}.
+
+\section{Use of AI}
+
+The search programs, the
+verifiers, the bounds map and the first draft of nearly all of this text were written by Claude
+(Anthropic), working over many sessions under the direction of the author, who set the goals,
+proposed several of the ideas, chose what to pursue and reviewed the results. The interaction
+between the author and the AI models was similar to how the author previously worked with
+graduate students. The author has read the paper and takes responsibility for its content.
+
+Readers may be interested to know more about how the author worked with the AI models, and which
+specific models were used.
+Initial work on this topic ran from February to July 2026, with Claude Opus 4.6--4.8, briefly Claude Sonnet 4.6, and,
+from June, Claude Fable 5, starting from design notes written with Gemini 3. Work resumed on
+22 December 2026 with Claude Opus 5.5 and 5.6. Several requests to Opus 5.6 were declined by a
+safety check that took the problem to be related to cryptography, and from 23 December the work
+was done with Claude Fable 5.2. Opus 5.6 wrote the first versions of the exhaustive search and
+of the verifiers for strategies and refutations; Fable 5.2 wrote the strategy search, extended
+the exhaustive search, rewrote the verifiers and drafted this paper. When the paper was largely complete it was reviewed, with the code and
+the data, by Gemini 4 (Neon and Carbon), by OpenAI Astra 6.3 and by Claude Opus 5.6. Each found
+faults and made suggestions, and the faults we confirmed were corrected: among them a flaw in
+the printed answer on which our proof of Sch\"onhage's rule was modeled, two ways of making a
+verifier accept a file without checking it, a miscounted figure, and several statements in this
+paper that claimed more than the programs do.
+
+\appendix
+
+\section{Proof of Sch\"onhage's rule for $V$}\label{app:schonhage}
+
+Write $V_i(P)$ for the cost of finding the $i$-th largest when the partial order $P$ is already
+known. We use four facts.
+
+\begin{enumerate}
+\item More knowledge never hurts: if $Q$ contains every relation of $P$ then $V_i(Q) \le V_i(P)$.
+\item Call a forest \emph{allowed} if each component is a point, a pair ($a > b$), a
+  ``one above two'' ($a > b$, $a > c$), or the four-element tree $a > b$, $a > c$, $c > d$. An
+  allowed forest $F$ with $e(F)$ edges on $m$ elements can be forced from scratch with $e(F)$
+  comparisons: a pair takes 1; the four-element tree takes 3 (two pairs, then their winners);
+  ``one above two'' takes 2 (compare two, then the winner with a third; the outcome is that shape
+  or a chain of three, which contains it). With fact 1, $V_i(m) \le e(F) + V_i(F)$, that is,
+  $V_i(F) \ge V_i(m) - e(F)$.
+\item Demotion: if $D$ is a set of elements with nothing outside $D$ below any of them, the
+  adversary may announce that every element of $D$ is below every other element, the elements of $D$ keeping a fixed order consistent with what is known. For
+  $i \le m - |D|$ the task is then to find the $i$-th largest of the rest, and comparisons with
+  $D$ tell the algorithm nothing new.
+\item Promotion: if $x$ is maximal, the adversary may announce that $x$ is the largest. For
+  $i \ge 2$ the task is then to find the $(i-1)$-th largest of the rest.
+\end{enumerate}
+
+\begin{proof}[Proof of \eqref{eq:schonhage}]
+The adversary keeps the known order an allowed forest $F$. Every comparison so far added one
+edge, so $e(F)$ comparisons have been made. Let the next comparison be $x : y$, a pair not yet
+ordered; a comparison of ordered elements is answered as known and gains nothing.
+
+\emph{Case 1: both are a point or the top of a pair.} Answer so that the result is allowed: two
+points make a pair; the top of a pair beats a point, giving ``one above two''; the tops of two
+pairs give the four-element tree. Continue.
+
+\emph{Case 2: one of them, $x$, is the root of a ``one above two'' or of a four-element tree.}
+Answer $x > y$ and promote $x$. Removing $x$ deletes its two edges and the new one. What is left
+is an allowed forest $F'$ on $n-1$ elements with $e(F) - 2$ edges. The total is at least
+$e(F) + 1 + V_{i-1}(F') \ge e(F) + 1 + V_{i-1}(n-1) - (e(F) - 2) = V_{i-1}(n-1) + 3$.
+
+\emph{Case 3: otherwise.} At least one of them, $y$, is not a root, and neither is a root with
+two children. Answer $x > y$. If $y$ is the bottom of a pair, a lower element of a ``one above
+two'', or the element $d$ of a four-element tree, demote $y$: one old edge and the new edge
+disappear and the rest is allowed, so the total is at least
+$e(F) + 1 + V_i(n-1) - (e(F) - 1) = V_i(n-1) + 2$. If $y$ is the element $b$ or $c$ of a
+four-element tree, demote $\{b, d\}$ or $\{c, d\}$ respectively: two old edges and the new edge
+disappear and a pair is left, so the total is at least
+$e(F) + 1 + V_i(n-2) - (e(F) - 2) = V_i(n-2) + 3$.
+
+Every unordered pair falls under exactly one case. The algorithm cannot stop while only case 1
+has occurred: components have at most four elements and $n \ge 5$, so no element is comparable
+with all the others, as the answer must be. So case 2 or 3 occurs, and the cost is at least the
+smallest of the three totals. Demoting two elements needs $i \le n-2$ and promotion needs
+$i \ge 2$, which is the stated range.
+\end{proof}
+
+\begin{proof}[Proof of the companion rule]
+The same adversary, allowing only points and pairs. A comparison of two points makes a pair. In
+any other comparison of unordered elements one element is in a pair. If one of them, $y$, is the
+bottom of a pair, answer that $y$ loses and demote $y$: its pair edge and the new edge disappear,
+leaving points and pairs with $e(F) - 1$ edges on $n-1$ elements, so the total is at least
+$e(F) + 1 + V_i(n-1) - (e(F) - 1) = V_i(n-1) + 2$. Otherwise one of them, $x$, is the top of a
+pair and the other is a point or another top: answer that $x$ wins and promote $x$, which gives
+$V_{i-1}(n-1) + 2$ in the same way. The algorithm cannot finish while only points and pairs
+exist, because $n \ge 3$. Demotion needs $i \le n-1$ and promotion $i \ge 2$.
+\end{proof}
+
+\paragraph{A difference from the printed answer.} The argument follows the adversary that Knuth
+prints for $U$ \cite[answer to exercise 5.3.3--26]{knuth}, with one repair. In this paragraph we keep his notation, in which the rank is $t$ and $i$ is an element. His four-element
+component is $f < g < h > i$ (our $d < c < a > b$), and his Case~9, a comparison $x : i$, demotes
+$i$ alone and claims $2 + U_t(n-1)$. That leaves the chain $f < g < h$, which is not an allowed
+component and cannot be forced with two comparisons, so the reduction is not justified. For
+$t = 2$ and $n = 5$ the claim fails: build $f < g < h > i$ with three comparisons and compare
+the fifth element $x$ with $i$; then compare $g$ with $x$ if $x > i$, and with $i$ otherwise. The
+two largest are known after 5 comparisons,
+and $2 + U_2(4) = 6$. Demoting both $i$ and $f$, as above, leaves the pair $g < h$ and gives the
+term $V_t(n-2) + 3$, which is already in the minimum~(\ref{eq:schonhage}). The inequality is unaffected.
+
+\section{The counting bound}\label{app:bound}
+
+The bounds are Cremer's \cite{cremer}, who proves them formally. The direct argument below was
+written out during an independent review of this paper. Notation is as in
+Section~\ref{sec:bound}; let $f(b) = 2^b - b - 1$, so that $\Phi^*(P) = \sum_L f(b(L)) + \sum_A
+2^{a(A)}$, $f(b) \ge 0$, and $2f(b-1) - f(b) = -(b-1)$ for $b \ge 1$.
+
+\paragraph{Removing decided elements does not change the bounds.}
+\begin{lemma}\label{lem:elim}
+Let $H$ be the elements of $P$ with at least $i$ elements above them, $B$ those with at least
+$n-i+1$ below them, $P'$ the order $P$ without $H \cup B$, and $i' = i - |B|$. Then
+$V(P,i) = V(P',i')$, and $\Phi^*$ and KEY are the same for $(P,i)$ and $(P',i')$.
+\end{lemma}
+\begin{proof}
+In every linear extension of $P$, that is, every total order consistent with it, the elements of $B$ have rank less than $i$ and those of $H$ rank
+greater than $i$, so the $i$-th largest of $P$ is the $i'$-th largest of the rest. $H$ is closed
+downward and $B$ upward, and no element of $B$ is below one of $H$. So any linear extension of
+$P'$, with $B$ placed above it and $H$ below it, each in an order consistent with $P$, is a
+linear extension of $P$. An optimal
+algorithm for $P'$ therefore solves $P$. Conversely, run an algorithm for $P$ on an input
+extended in this way: every comparison that involves $H \cup B$ has an answer known in advance,
+so it can be answered without being asked, and this gives an algorithm for $P'$ that makes no
+more comparisons. For the bounds: every up-set of $P$ of size $i-1$ or $i$ contains $B$ and
+misses $H$, so it corresponds to an up-set of $P'$ of size $i'-1$ or $i'$. The bounds count the
+maximal elements of the complement of an up-set $L$ of size $i-1$ and the minimal elements of an
+up-set $A$ of size $i$. An element of $H$ has at least $i$ elements above it, so one of them is
+outside $L$, and it is not maximal in the complement of $L$. An element of $B$ has at least
+$n-i+1$ below it, so one of them is inside $A$, and it is not minimal in $A$. Since nothing
+outside $H$ is below an element of $H$, and nothing outside $B$ is above an element of $B$,
+removing them makes no other element maximal or minimal. So the sums have the same terms.
+\end{proof}
+
+\paragraph{The bound for every comparison at once.} The following fact lets one enumeration of
+the up-sets of $P$ give $\Phi^*$ for every position that one comparison leads to
+(Section~\ref{sec:exhaustive}).
+
+\begin{lemma}\label{lem:terms}
+Let $u$ and $v$ be unordered in $P$ and let $Q$ be $P$ with $u > v$ added and closed under
+transitivity. An up-set $S$ of $P$ is an up-set of $Q$ unless $v \in S$ and $u \notin S$, and
+$Q$ has no other up-sets. For an up-set $L$ of both, with complement $M$, $b_Q(L) = b_P(L) - 1$
+if $v$ is maximal in $M$ and $u \in M$, and $b_Q(L) = b_P(L)$ otherwise. For an up-set $A$ of
+both, $a_Q(A) = a_P(A) - 1$ if $u$ is minimal in $A$ and $v \in A$, and $a_Q(A) = a_P(A)$
+otherwise.
+\end{lemma}
+
+\begin{proof}
+The new relations are $w > z$ with $w \ge u$ and $v \ge z$. If $S$ is an up-set of $P$ and
+$z \in S$ then $v \in S$; if also $u \in S$ then $w \in S$, so $S$ is an up-set of $Q$; the
+converse is clear. A maximal element $x$ of $M$ stops being maximal exactly when $x \le v$ and
+some $w \ge u$ lies in $M$. If $x \ne v$, maximality of $x$ puts $v$ in $L$, hence $u$ and every
+such $w$ in $L$, and nothing changes. If $x = v$, some $w \ge u$ lies in $M$ exactly when
+$u \in M$, because $L$ is an up-set. The statement for $A$ is the dual.
+\end{proof}
+
+\begin{lemma}\label{lem:sub}
+If $u$ and $v$ are unordered in $P$, and $Q_1$, $Q_2$ are $P$ with $u<v$ and with $v<u$ added,
+then $\Phi^*(P) \le \Phi^*(Q_1) + \Phi^*(Q_2)$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:terms} every term of $\Phi^*(Q_1)$ and $\Phi^*(Q_2)$ belongs to an up-set of
+$P$. For an up-set $S$ of $P$ write $\Delta(S)$ for its term in $Q_1$ plus its term in $Q_2$
+minus its term in $P$, a missing term counting as zero.
+
+For $L$ of size $i-1$ with complement $M$ and $b = b_P(L)$: if exactly one of $u, v$ is in $L$,
+then $L$ survives in exactly one of $Q_1, Q_2$ with $b$ unchanged, and $\Delta(L) = 0$. If both
+are in $L$, or both are in $M$ and neither is maximal in $M$, then $L$ survives in both
+unchanged, and $\Delta(L) = f(b) \ge 0$. If both are in $M$ and exactly one is maximal in $M$,
+then $b$ falls by one in one of $Q_1, Q_2$ and is unchanged in the other, and
+$\Delta(L) = f(b-1) \ge 0$; here $b \ge 1$, because the one that is not maximal lies below a
+maximal element of $M$ other than its partner. If both are maximal in $M$, then $b$ falls by one in both, and
+$\Delta(L) = 2f(b-1) - f(b) = -(b-1)$.
+
+For $A$ of size $i$ with $a = a_P(A)$, in the same way: $\Delta(A) = 0$ if exactly one of $u, v$
+is in $A$; $\Delta(A) = 2^a$ if neither is in $A$, or both are and neither is minimal in $A$;
+$\Delta(A) = 2^{a-1}$ if both are in $A$ and exactly one is minimal; and $\Delta(A) = 0$ if both
+are minimal.
+
+So the only negative terms are $-(b-1)$ for those $L$ with $u$ and $v$ both maximal in $M$ and
+$b \ge 2$. Such an $L$ has $b-1$ other maximal elements $e$ of $M$. For each, $A = L \cup \{e\}$
+is an up-set of size $i$ that contains neither $u$ nor $v$, so $\Delta(A) = 2^{a(A)}$, and $e$
+is minimal in $A$. Charge one unit to $A$. A set $A$ is charged at most once for each of its
+$a(A) + 1$ minimal elements, since $e$ determines $L = A \setminus \{e\}$, and
+$a(A) + 1 \le 2^{a(A)}$. So the charges are covered and the total is not negative.
+\end{proof}
+
+\begin{theorem}[Cremer]
+$V(P, i) \ge \lceil \lg \Phi^*(P) \rceil$.
+\end{theorem}
+\begin{proof}
+By induction on $V(P,i)$. If it is 0, some element $x$ has $i-1$ elements above it and $n-i$
+below. Then the only up-set of size $i-1$ is the set above $x$, with $b = 0$, and the only one
+of size $i$ adds $x$, with $a = 0$, so $\Phi^* = 1$. Otherwise an optimal first comparison is
+between unordered elements, both outcomes cost at most $V(P,i) - 1$, and by
+Lemma~\ref{lem:sub} $\Phi^*(P) \le 2 \cdot 2^{V(P,i)-1}$.
+\end{proof}
+
+Recall that KEY is the largest value of $a(L \cup \{e\}) + b(L)$ over up-sets $L$ of size $i-1$
+and maximal elements $e$ of the complement of $L$.
+
+\begin{theorem}[Cremer]
+$V(P, i) \ge \mathrm{KEY}(P, i)$.
+\end{theorem}
+\begin{proof}
+Fix $L$ and $e$, let $A = L \cup \{e\}$, and take an input order consistent with $P$ in which $L$ is above $e$
+and everything else below it; there is one because $L$ and $A$ are up-sets. At the end the algorithm must know that every element of $L$ is above
+$e$ and every other element below. Let $x \ne e$ be minimal in $A$ under $P$. What is known at
+the end follows from $P$ and the comparisons made, so there is a chain from $x$ down to $e$; its
+first step goes from $x$ to an element of $A$, since everything on the chain is $e$ or above
+$e$, and is not a relation of $P$ because $x$ is
+minimal in $A$. So it is a comparison made, with $x$ as its larger element. Different $x$ give
+different comparisons, and $e$ is itself minimal in $A$: $a(A)$ in all, each between two elements of $A$. In the same way each
+maximal element $y \ne e$ of the complement of $L$ is the smaller element of a comparison made
+whose larger element is $e$ or below $e$: $b(L)$ in all. The two families are disjoint, because
+their larger elements lie in $L$ and outside $L$.
+\end{proof}
+
+\begin{proposition}\label{prop:rank2}
+If $(P, i)$ has no element that Lemma~\ref{lem:elim} removes and $i \le 2$, then
+$V(P,i) = \lceil \lg \Phi^*(P) \rceil$. By duality the same holds for $i \ge n-1$.
+\end{proposition}
+\begin{proof}
+Reversing the order turns $(P, i)$ into a position of rank $n+1-i$ with the same $V$, and with
+the same $\Phi^*$: the complement of an up-set of size $i$ becomes an up-set of size $n-i$,
+so the two sums exchange their sets, each $A$ contributing $2^{a} - a - 1$ and each $L$
+contributing $2^{b}$, and the total is unchanged because $\sum_A (a(A)+1) = \sum_L (b(L)+1)$,
+both counting the pairs $(L, e)$ with $e$ maximal in the complement of $L$. So it is enough to
+take $i \le 2$.
+For $i = 1$ no element has another above it, so $P$ is $n$ unordered elements, and
+$\Phi^* = (2^{n-1} - n) + n = 2^{n-1}$; $n-1$ comparisons find the largest. For $i = 2$ every
+element has at most one above it, so $P$ consists of $m \ge 2$ maximal elements, the $j$-th
+with $d_j \ge 0$ elements directly below it. An up-set of size 2 has $2^a = a+1$, and the sum
+of $a(A)+1$ over up-sets of size 2 equals the sum of $b(L)+1$ over up-sets of size 1, as
+above. So $\Phi^* = \sum_L 2^{b(L)} = \sum_j 2^{m-2+d_j}$ and
+$\lceil \lg \Phi^* \rceil = m - 2 + h$ with $h = \lceil \lg \sum_j 2^{d_j} \rceil$. Since
+$\sum_j 2^{-(h-d_j)} \le 1$, by Kraft's inequality there is a binary tree with the maximal elements as leaves, the
+$j$-th at depth at most $h - d_j$. Run a knockout tournament for the largest on this tree:
+$m-1$ comparisons. If the $j$-th wins, the second largest is the greatest of the $d_j$ elements
+below it and the at most $h - d_j$ elements that lost to it directly: at most $h - 1$ more
+comparisons, $m - 2 + h$ in all.
+\end{proof}
+
+\section{The strategy verifier}\label{app:verifier}
+
+\lstinputlisting[language=Python]{check_strategy.py}
+
+\bibliographystyle{alpha}
+\bibliography{refs}
+
+\end{document}

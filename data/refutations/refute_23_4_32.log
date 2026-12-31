@@ -1,0 +1,10 @@
+Wed Dec 23 14:59:53 UTC 2026
+V_4(23) > 32: searched 2976377 positions; wrote 2518574 nodes, 32865025 entries, 679.0s
+-rw-rw-r-- 1 ubuntu ubuntu 1410530892 Dec 23 15:11 r-23-4-32.txt
+396826e0c6122c6300f2280182f783b0ae9ce17abc200c972a325cf8e5aadf32  r-23-4-32.txt
+VALID: V_4(23) > 32   (2518574 nodes; 440910076 pairs dead by the bound, 32865025 listed)
+
+real	3m38.367s
+user	64m10.808s
+sys	0m0.410s
+Wed Dec 23 15:14:51 UTC 2026
