@@ -5,6 +5,10 @@ distinct elements. This repository holds the programs, the data and the certific
 paper *Improved bounds on selecting the i-th largest of n elements for n ≤ 32*: a table of
 lower and upper bounds for every n ≤ 32.
 
+The paper is on arXiv: William Pugh, *Improved bounds on selecting the i-th largest of n elements
+for n ≤ 32*, [arXiv:2612.49678](https://arxiv.org/abs/2612.49678), December 2026. The tag `arxiv-v1`
+marks the revision of this repository whose `paper/` directory is the source of version 1.
+
 ## What is here
 
 | Directory | Contents |

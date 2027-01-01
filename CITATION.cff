@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use these programs, certificates or data, please cite the paper."
+title: "Selection bounds for n <= 32: programs, verifiers, certificates and data"
+authors:
+  - family-names: Pugh
+    given-names: William
+repository-code: "https://github.com/billpugh/selection-bounds"
+url: "https://billpugh.github.io/selection-bounds/"
+preferred-citation:
+  type: article
+  title: "Improved bounds on selecting the i-th largest of n elements for n <= 32"
+  authors:
+    - family-names: Pugh
+      given-names: William
+  year: 2026
+  month: 12
+  journal: "arXiv preprint arXiv:2612.49678"
+  url: "https://arxiv.org/abs/2612.49678"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.49678"
+      description: "arXiv identifier"
